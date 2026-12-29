@@ -9,11 +9,10 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 ## Compatibility
 
 - **`laravel-rust` `0.7`**
-- **`utoipa` `6.0`** (bundled and re-exported internally — no need to add it to `Cargo.toml`)
 
 ## Features
 
-- **Single-dependency setup** — exports `prelude::*`, `#[LRS::path(...)]`, `#[derive(ToSchema)]`, and `lrs_doc!` out of the box.
+- **Single-dependency setup** — add only `laravel-rust-swagger` to `Cargo.toml` for `prelude::*`, `#[LRS::path(...)]`, `#[derive(ToSchema)]`, and `lrs_doc!`.
 - **Self-hosted & offline-ready** — Swagger UI v5 static assets are embedded directly in the binary and served locally (no external CDN).
 - **Code-first OpenAPI** — generates OpenAPI 3.1 JSON specs directly from your Rust handlers and schemas.
 - **L5-Swagger-style configuration** — configure routes, title/version overrides, and toggling via `SWAGGER_*` environment variables.
