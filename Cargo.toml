@@ -8,7 +8,6 @@ readme = "README.md"
 license = "MIT"
 documentation = "https://docs.rs/laravel-rust-swagger"
 repository = "https://github.com/mohrad/laravel-rust-swagger"
-homepage = "https://github.com/mohrad/laravel-rust-swagger"
 keywords = ["laravel-rust", "swagger", "openapi", "l5-swagger", "api-docs"]
 categories = ["web-programming", "api-bindings"]
 include = [
