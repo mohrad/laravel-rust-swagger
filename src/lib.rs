@@ -30,13 +30,11 @@
 //! )]
 //! async fn list_pets() {}
 //!
-//! #[derive(OpenApi)]
-//! #[openapi(
-//!     paths(list_pets),
-//!     components(schemas(Pet)),
-//!     info(title = "My API", version = "1.0.0")
-//! )]
-//! struct ApiDoc;
+//! lrs_doc! {
+//!     ApiDoc,
+//!     paths: [list_pets],
+//!     schemas: [Pet],
+//! }
 //!
 //! let _app = Application::configure()
 //!     .with_providers(|providers| {
@@ -44,6 +42,9 @@
 //!     })
 //!     .create();
 //! ```
+//!
+//! Prefer full control over `#[openapi(...)]` attributes? `#[derive(OpenApi)]`
+//! continues to work directly as well.
 //!
 //! # Manual route registration
 //!
@@ -81,16 +82,101 @@ pub use utoipa;
 /// Short alias for [`utoipa`] so handlers can use `#[LRS::path(...)]`.
 pub use utoipa as LRS;
 
-/// Convenience re-exports for single-import usage with `laravel-rust-swagger`
-/// and [`utoipa`] macros (`#[LRS::path(...)]`, `OpenApi`, `ToSchema`, etc.).
+/// Declares an OpenAPI document struct without manually writing
+/// `#[derive(OpenApi)]` and `#[openapi(...)]`.
 ///
-/// Importing `use laravel_rust_swagger::prelude::*;` brings both [`LRS`] and
-/// [`utoipa`] into scope so `#[LRS::path(...)]`, `#[derive(OpenApi)]`, and
-/// `#[derive(ToSchema)]` work seamlessly without adding `utoipa` to `Cargo.toml`.
+/// Works seamlessly with `use laravel_rust_swagger::prelude::*;` (no direct
+/// `utoipa` dependency needed). Supports optional visibility (such as `pub`),
+/// optional doc comments/attributes, optional `schemas: [...]`, and trailing
+/// commas.
+///
+/// For advanced OpenAPI customization (such as security schemes, tags, or
+/// custom `info(...)` attributes), you can still write `#[derive(OpenApi)]`
+/// directly.
+///
+/// # Examples
+///
+/// With paths and schemas:
+///
+/// ```no_run
+/// use laravel_rust_swagger::prelude::*;
+///
+/// #[derive(ToSchema)]
+/// pub struct DemoItem {
+///     pub id: u64,
+/// }
+///
+/// #[LRS::path(
+///     get,
+///     path = "/api/demo",
+///     responses((status = 200, description = "Show demo item", body = DemoItem))
+/// )]
+/// pub async fn show() {}
+///
+/// lrs_doc! {
+///     pub ApiDoc,
+///     paths: [show],
+///     schemas: [DemoItem],
+/// }
+/// ```
+///
+/// Without `schemas`:
+///
+/// ```no_run
+/// use laravel_rust_swagger::prelude::*;
+///
+/// #[LRS::path(
+///     get,
+///     path = "/api/health",
+///     responses((status = 200, description = "OK"))
+/// )]
+/// pub async fn health() {}
+///
+/// lrs_doc! {
+///     HealthDoc,
+///     paths: [health],
+/// }
+/// ```
+#[macro_export]
+macro_rules! lrs_doc {
+    (
+        $(#[$meta:meta])*
+        $vis:vis $name:ident,
+        paths: [$($path:path),* $(,)?],
+        schemas: [$($schema:ty),* $(,)?] $(,)?
+    ) => {
+        $(#[$meta])*
+        #[derive(::core::fmt::Debug, $crate::utoipa::OpenApi)]
+        #[openapi(
+            paths($($path),*),
+            components(schemas($($schema),*))
+        )]
+        $vis struct $name;
+    };
+    (
+        $(#[$meta:meta])*
+        $vis:vis $name:ident,
+        paths: [$($path:path),* $(,)?] $(,)?
+    ) => {
+        $(#[$meta])*
+        #[derive(::core::fmt::Debug, $crate::utoipa::OpenApi)]
+        #[openapi(paths($($path),*))]
+        $vis struct $name;
+    };
+}
+
+/// Convenience re-exports for single-import usage with `laravel-rust-swagger`
+/// and [`utoipa`] macros (`lrs_doc!`, `#[LRS::path(...)]`, `OpenApi`,
+/// `ToSchema`, etc.).
+///
+/// Importing `use laravel_rust_swagger::prelude::*;` brings [`lrs_doc`],
+/// [`LRS`], and [`utoipa`] into scope so `lrs_doc!`, `#[LRS::path(...)]`,
+/// `#[derive(OpenApi)]`, and `#[derive(ToSchema)]` work seamlessly without
+/// adding `utoipa` to `Cargo.toml`.
 pub mod prelude {
     pub use crate::{
         DEFAULT_JSON_ROUTE, DEFAULT_ROUTE, SwaggerConfig, SwaggerDocument, SwaggerRouterExt,
-        SwaggerServiceProvider, register_routes,
+        SwaggerServiceProvider, lrs_doc, register_routes,
     };
     /// Short alias for [`utoipa`] so handlers can use `#[LRS::path(...)]`.
     pub use utoipa as LRS;

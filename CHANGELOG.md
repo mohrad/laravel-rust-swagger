@@ -13,5 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SwaggerServiceProvider` for registering Swagger configuration, document state, and routes in `laravel-rust` `0.7` applications.
 - `register_routes` and `SwaggerRouterExt::swagger` helpers for direct registration on `laravel::routing::Router` (including inside middleware groups).
 - `SwaggerDocument` and `render_swagger_ui` for serving the OpenAPI JSON spec (`utoipa::openapi::OpenApi`) and Swagger UI HTML page.
-- `utoipa` re-export (`laravel_rust_swagger::utoipa`), short `LRS` alias (`#[LRS::path(...)]`), and `prelude` module (`LRS`, `utoipa`, `OpenApi`, `ToSchema`, `path`, etc.) for single-dependency usage without adding `utoipa` to `Cargo.toml`.
+- `lrs_doc!` declarative macro for defining `OpenApi` document structs cleanly with `paths: [...]` and optional `schemas: [...]`.
+- `utoipa` re-export (`laravel_rust_swagger::utoipa`), short `LRS` alias (`#[LRS::path(...)]`), and `prelude` module (`lrs_doc`, `LRS`, `utoipa`, `OpenApi`, `ToSchema`, `path`, etc.) for single-dependency usage without adding `utoipa` to `Cargo.toml`.
 - Enabled by default regardless of `APP_ENV`; setting `SWAGGER_ENABLED=false` (or `0`, `no`, `off`) registers no routes (`404`).

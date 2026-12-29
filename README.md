@@ -8,7 +8,7 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 
 ## Features
 
-- **Single-dependency setup** — re-exports `utoipa` (with `macros` enabled), a short `LRS` alias (`#[LRS::path(...)]`), and a convenient `prelude`, so apps only need `laravel-rust-swagger` in `Cargo.toml`.
+- **Single-dependency setup** — re-exports `utoipa` (with `macros` enabled), the `lrs_doc!` macro, a short `LRS` alias (`#[LRS::path(...)]`), and a convenient `prelude`, so apps only need `laravel-rust-swagger` in `Cargo.toml`.
 - **Code-first OpenAPI via `utoipa`** — serve any `utoipa::openapi::OpenApi` spec directly from your Rust handlers and schemas.
 - **L5-Swagger-style environment config** — configure routes, title/version overrides, and enable/disable toggle via `SWAGGER_*` variables.
 - **Enabled out of the box** — Swagger UI is enabled by default regardless of `APP_ENV`, and can be disabled in production with `SWAGGER_ENABLED=false` (returning `404`).
@@ -29,7 +29,7 @@ laravel-rust-swagger = "0.1"
 
 ### Option 1: Service Provider (`src/app.rs`)
 
-Import `laravel_rust_swagger::prelude::*`, annotate handlers with `#[LRS::path(...)]` and schemas with `#[derive(ToSchema)]`, and register `SwaggerServiceProvider`:
+Import `laravel_rust_swagger::prelude::*`, annotate handlers with `#[LRS::path(...)]` and schemas with `#[derive(ToSchema)]`, declare your OpenAPI doc with `lrs_doc!`, and register `SwaggerServiceProvider`:
 
 ```rust
 use laravel::Application;
@@ -48,13 +48,11 @@ struct Pet {
 )]
 async fn list_pets() {}
 
-#[derive(OpenApi)]
-#[openapi(
-    paths(list_pets),
-    components(schemas(Pet)),
-    info(title = "My API", version = "1.0.0")
-)]
-struct ApiDoc;
+lrs_doc! {
+    ApiDoc,
+    paths: [list_pets],
+    schemas: [Pet],
+}
 
 pub fn configure() -> laravel::foundation::ApplicationBuilder {
     Application::configure()
@@ -64,7 +62,9 @@ pub fn configure() -> laravel::foundation::ApplicationBuilder {
 }
 ```
 
-> `LRS` is a short alias for the re-exported `utoipa` crate. `laravel_rust_swagger::prelude::*` also keeps `utoipa` in scope so macro expansions compile without adding `utoipa` to `Cargo.toml` (and `#[utoipa::path(...)]` continues to work if you prefer it).
+> `lrs_doc!` also supports optional visibility (`pub ApiDoc`) and omitting `schemas: [...]`. If you need advanced `utoipa` attributes (such as security schemes, tags, or inline `info(...)`), `#[derive(OpenApi)]` and `#[openapi(...)]` continue to work directly as well.
+>
+> `LRS` is a short alias for the re-exported `utoipa` crate. `laravel_rust_swagger::prelude::*` keeps `utoipa` in scope so macro expansions compile without adding `utoipa` to `Cargo.toml` (and `#[utoipa::path(...)]` continues to work if you prefer it).
 
 By default (unless `SWAGGER_ENABLED=false` is set):
 

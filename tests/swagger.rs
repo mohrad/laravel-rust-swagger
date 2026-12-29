@@ -257,3 +257,110 @@ mod prelude_smoke {
             }));
     }
 }
+
+mod lrs_doc_macro_smoke {
+    use laravel::testing::prelude::*;
+    use laravel_rust_swagger::prelude::*;
+
+    #[derive(ToSchema)]
+    #[allow(dead_code)]
+    struct DemoItem {
+        id: u64,
+        label: String,
+    }
+
+    mod nested {
+        use super::*;
+
+        #[LRS::path(
+            get,
+            path = "/api/demo",
+            responses((status = 200, description = "Show demo item", body = DemoItem))
+        )]
+        #[allow(dead_code)]
+        pub fn show() {}
+
+        #[LRS::path(
+            get,
+            path = "/api/ping",
+            responses((status = 200, description = "Ping"))
+        )]
+        #[allow(dead_code)]
+        pub fn ping() {}
+    }
+
+    lrs_doc! {
+        pub FullApiDoc,
+        paths: [nested::show, nested::ping],
+        schemas: [DemoItem],
+    }
+
+    lrs_doc! {
+        PathsOnlyDoc,
+        paths: [nested::ping],
+    }
+
+    #[laravel::test]
+    async fn lrs_doc_with_paths_and_schemas_generates_valid_spec() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(SwaggerServiceProvider::from_openapi::<FullApiDoc>());
+            })
+            .create();
+
+        app.get(DEFAULT_JSON_ROUTE)
+            .await
+            .assert_ok()
+            .assert_json(json!({
+                "paths": {
+                    "/api/demo": {
+                        "get": {
+                            "responses": {
+                                "200": { "description": "Show demo item" }
+                            }
+                        }
+                    },
+                    "/api/ping": {
+                        "get": {
+                            "responses": {
+                                "200": { "description": "Ping" }
+                            }
+                        }
+                    }
+                },
+                "components": {
+                    "schemas": {
+                        "DemoItem": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }));
+    }
+
+    #[laravel::test]
+    async fn lrs_doc_without_schemas_generates_valid_spec() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(SwaggerServiceProvider::from_openapi::<PathsOnlyDoc>());
+            })
+            .create();
+
+        app.get(DEFAULT_JSON_ROUTE)
+            .await
+            .assert_ok()
+            .assert_json(json!({
+                "paths": {
+                    "/api/ping": {
+                        "get": {
+                            "responses": {
+                                "200": { "description": "Ping" }
+                            }
+                        }
+                    }
+                }
+            }));
+    }
+}
