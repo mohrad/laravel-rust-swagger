@@ -1,0 +1,92 @@
+schema = 1
+
+[upstream]
+package = "darkaonline/l5-swagger"
+version = "9.0.0"
+
+[parity]
+level = "core"
+verified = 2026-12-29
+
+[[ability]]
+id = "openapi-spec"
+upstream = "Code-first OpenAPI JSON specification generation and serving"
+status = "covered"
+tests = [
+    "tests/swagger.rs::provider_serves_swagger_ui_and_openapi_json_by_default",
+    "tests/swagger.rs::prelude_smoke::prelude_reexports_work_without_separate_utoipa_imports",
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_with_paths_and_schemas_generates_valid_spec",
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_without_schemas_generates_valid_spec",
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_includes_info_servers_and_tags_in_openapi_json",
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_supports_partial_info_and_any_field_order",
+]
+
+[[ability]]
+id = "swagger-ui"
+upstream = "Swagger UI web interface and static assets served at the documentation route"
+status = "covered"
+tests = [
+    "tests/swagger.rs::provider_serves_swagger_ui_and_openapi_json_by_default",
+    "tests/swagger.rs::provider_serves_all_embedded_swagger_ui_assets_locally",
+    "src/document.rs::tests::renders_swagger_ui_html_with_local_assets_and_no_cdn",
+    "src/document.rs::tests::document_uses_custom_route_prefix_for_local_assets",
+    "src/document.rs::tests::blank_title_falls_back_to_default_page_title",
+]
+
+[[ability]]
+id = "env-config"
+upstream = "Environment-driven configuration for enabling docs, custom UI/JSON routes, title, and version"
+status = "covered"
+tests = [
+    "src/config.rs::tests::defaults_enabled_regardless_of_app_env",
+    "src/config.rs::tests::explicit_swagger_enabled_can_disable_or_enable",
+    "src/config.rs::tests::reads_custom_routes_and_metadata_overrides",
+    "src/config.rs::tests::blank_overrides_fall_back_cleanly",
+    "src/config.rs::tests::builder_methods_normalize_routes_and_set_fields",
+    "src/config.rs::tests::from_env_reads_process_environment_without_panicking",
+    "src/document.rs::tests::document_applies_title_and_version_overrides",
+    "src/document.rs::tests::document_preserves_original_metadata_when_overrides_unset",
+    "tests/swagger.rs::provider_returns_not_found_when_explicitly_disabled",
+    "tests/swagger.rs::provider_respects_custom_routes_and_metadata_overrides",
+    "tests/swagger.rs::provider_allows_app_config_callback_overrides",
+]
+
+[[ability]]
+id = "security-schemes"
+upstream = "Defining Bearer, API Key, and OAuth2 security schemes in the OpenAPI specification"
+status = "diverged"
+reason = "Security schemes are not configured via a PHP-style config array or lrs_doc!; Bearer, API Key, and OAuth2 schemes are defined in Rust using the re-exported #[derive(OpenApi)] and utoipa::Modify / OpenApi builder APIs."
+
+[[ability]]
+id = "route-middleware"
+upstream = "Attaching middleware to documentation routes via config('l5-swagger.defaults.routes.middleware')"
+status = "diverged"
+reason = "Middleware is attached directly at the laravel-rust Router level (e.g., route.middleware(...).group(|route| { route.swagger(...); })) via register_routes / SwaggerRouterExt rather than via a config file."
+
+[[ability]]
+id = "compile-time-generation"
+upstream = "php artisan l5-swagger:generate CLI command and generate_always runtime regeneration"
+status = "diverged"
+reason = "Replaces runtime CLI generation and generate_always scanning with compile-time OpenAPI macro generation via #[LRS::path], #[derive(ToSchema)], and lrs_doc!, embedded directly into the compiled binary."
+tests = [
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_with_paths_and_schemas_generates_valid_spec",
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_includes_info_servers_and_tags_in_openapi_json",
+]
+
+[[ability]]
+id = "yaml-export"
+upstream = "Generating and serving the OpenAPI specification as YAML (api-docs.yaml)"
+status = "planned"
+reason = "Not yet implemented; only OpenAPI 3.1 JSON is currently served."
+
+[[ability]]
+id = "multiple-docs"
+upstream = "Supporting multiple named documentation specifications in a single application"
+status = "planned"
+reason = "Not yet implemented for SwaggerServiceProvider; currently one specification is registered per provider (additional specs can be mounted manually via Router helpers)."
+
+[[ability]]
+id = "custom-ui-views"
+upstream = "Publishable and customizable Swagger UI HTML view templates"
+status = "planned"
+reason = "Not yet implemented; Swagger UI HTML is rendered from an embedded template via render_swagger_ui and render_swagger_ui_with_assets."
