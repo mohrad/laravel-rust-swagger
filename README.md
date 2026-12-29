@@ -21,13 +21,11 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 
 ## Installation
 
-Add `laravel-rust-swagger` to your application's `Cargo.toml`:
-
-```toml
-[dependencies]
-laravel-rust = "0.7"
-laravel-rust-swagger = "0.2"
+```bash
+cargo add laravel-rust-swagger
 ```
+
+Or add `laravel-rust-swagger = "0.2"` under `[dependencies]` in your `Cargo.toml`.
 
 ## Quickstart
 
