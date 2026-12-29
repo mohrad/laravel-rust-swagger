@@ -300,6 +300,28 @@ mod lrs_doc_macro_smoke {
         paths: [nested::ping],
     }
 
+    lrs_doc! {
+        pub RichApiDoc,
+        info: (title = "Demo Service", version = "2.3.4", description = "Demo API description"),
+        paths: [nested::show, nested::ping],
+        schemas: [DemoItem],
+        servers: [
+            ("http://localhost:8000", "Local"),
+            ("https://api.example.com", "Production"),
+        ],
+        tags: [
+            ("Demo", "Demo endpoints"),
+            ("System", "Health endpoints"),
+        ],
+    }
+
+    lrs_doc! {
+        PartialInfoDoc,
+        paths: [nested::ping],
+        info: (title = "Title Only API"),
+        tags: [("Health", "Health check")],
+    }
+
     #[laravel::test]
     async fn lrs_doc_with_paths_and_schemas_generates_valid_spec() {
         let app = Application::configure()
@@ -360,6 +382,69 @@ mod lrs_doc_macro_smoke {
                             }
                         }
                     }
+                }
+            }));
+    }
+
+    #[laravel::test]
+    async fn lrs_doc_includes_info_servers_and_tags_in_openapi_json() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(SwaggerServiceProvider::from_openapi::<RichApiDoc>());
+            })
+            .create();
+
+        app.get(DEFAULT_JSON_ROUTE)
+            .await
+            .assert_ok()
+            .assert_json(json!({
+                "info": {
+                    "title": "Demo Service",
+                    "version": "2.3.4",
+                    "description": "Demo API description"
+                },
+                "servers": [
+                    { "url": "http://localhost:8000", "description": "Local" },
+                    { "url": "https://api.example.com", "description": "Production" }
+                ],
+                "tags": [
+                    { "name": "Demo", "description": "Demo endpoints" },
+                    { "name": "System", "description": "Health endpoints" }
+                ],
+                "paths": {
+                    "/api/demo": {},
+                    "/api/ping": {}
+                },
+                "components": {
+                    "schemas": {
+                        "DemoItem": { "type": "object" }
+                    }
+                }
+            }));
+    }
+
+    #[laravel::test]
+    async fn lrs_doc_supports_partial_info_and_any_field_order() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(SwaggerServiceProvider::from_openapi::<PartialInfoDoc>());
+            })
+            .create();
+
+        app.get(DEFAULT_JSON_ROUTE)
+            .await
+            .assert_ok()
+            .assert_json(json!({
+                "info": {
+                    "title": "Title Only API"
+                },
+                "tags": [
+                    { "name": "Health", "description": "Health check" }
+                ],
+                "paths": {
+                    "/api/ping": {}
                 }
             }));
     }

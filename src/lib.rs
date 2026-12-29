@@ -43,9 +43,9 @@
 //! ```
 //!
 //! Set `SWAGGER_ENABLED=false` in production to disable both endpoints (`404`).
-//! See [`SwaggerConfig`] for all `SWAGGER_*` environment variables, and use
-//! `#[derive(OpenApi)]` directly when you need advanced attributes such as
-//! `servers`, `security`, or `tags`.
+//! See [`SwaggerConfig`] for all `SWAGGER_*` environment variables, and
+//! [`lrs_doc!`] for optional `info`, `servers`, and `tags` configuration
+//! (`#[derive(OpenApi)]` also remains available for any unmapped attribute).
 //!
 //! # Manual route registration
 //!
@@ -88,16 +88,24 @@ pub use utoipa as LRS;
 ///
 /// Works seamlessly with `use laravel_rust_swagger::prelude::*;` (no direct
 /// `utoipa` dependency needed). Supports optional visibility (such as `pub`),
-/// optional doc comments/attributes, optional `schemas: [...]`, and trailing
-/// commas.
+/// optional doc comments/attributes, required `paths: [...]`, and optional
+/// `schemas: [...]`, `info: (...)`, `servers: [...]`, and `tags: [...]` in any
+/// order (with optional trailing commas).
 ///
-/// For advanced OpenAPI customization (such as security schemes, tags, or
-/// custom `info(...)` attributes), you can still write `#[derive(OpenApi)]`
-/// directly.
+/// For any unmapped OpenAPI attribute (such as `security` or `modifiers`),
+/// `#[derive(OpenApi)]` remains available directly.
+///
+/// # Supported sections
+///
+/// - `paths: [handler_a, module::handler_b]` *(required)*
+/// - `schemas: [TypeA, TypeB]` *(optional)*
+/// - `info: (title = "...", version = "...", description = "...")` *(optional; all fields optional)*
+/// - `servers: [("http://localhost:8000", "Local"), ...]` *(optional)*
+/// - `tags: [("Demo", "Demo endpoints"), ...]` *(optional)*
 ///
 /// # Examples
 ///
-/// With paths and schemas:
+/// Minimal declaration (paths + schemas):
 ///
 /// ```no_run
 /// use laravel_rust_swagger::prelude::*;
@@ -121,7 +129,7 @@ pub use utoipa as LRS;
 /// }
 /// ```
 ///
-/// Without `schemas`:
+/// With `info`, `servers`, and `tags`:
 ///
 /// ```no_run
 /// use laravel_rust_swagger::prelude::*;
@@ -129,13 +137,33 @@ pub use utoipa as LRS;
 /// #[LRS::path(
 ///     get,
 ///     path = "/api/health",
+///     tag = "System",
 ///     responses((status = 200, description = "OK"))
 /// )]
 /// pub async fn health() {}
 ///
 /// lrs_doc! {
-///     HealthDoc,
+///     pub SystemDoc,
+///     info: (title = "System API", version = "1.0.0"),
 ///     paths: [health],
+///     servers: [
+///         ("http://localhost:8000", "Local"),
+///         ("https://api.example.com", "Production"),
+///     ],
+///     tags: [
+///         ("System", "Health and status endpoints"),
+///     ],
+/// }
+/// ```
+///
+/// Omitting `paths: [...]` is a compile error:
+///
+/// ```compile_fail
+/// use laravel_rust_swagger::prelude::*;
+///
+/// lrs_doc! {
+///     MissingPathsDoc,
+///     info: (title = "Broken"),
 /// }
 /// ```
 #[macro_export]
@@ -143,26 +171,131 @@ macro_rules! lrs_doc {
     (
         $(#[$meta:meta])*
         $vis:vis $name:ident,
-        paths: [$($path:path),* $(,)?],
-        schemas: [$($schema:ty),* $(,)?] $(,)?
+        $($rest:tt)*
     ) => {
-        $(#[$meta])*
-        #[derive(::core::fmt::Debug, $crate::utoipa::OpenApi)]
-        #[openapi(
-            paths($($path),*),
-            components(schemas($($schema),*))
-        )]
-        $vis struct $name;
+        $crate::lrs_doc!(@parse
+            meta: [$(#[$meta])*],
+            vis: [$vis],
+            name: $name,
+            has_paths: false,
+            attrs: [],
+            rest: [$($rest)*]
+        );
     };
-    (
-        $(#[$meta:meta])*
-        $vis:vis $name:ident,
-        paths: [$($path:path),* $(,)?] $(,)?
+
+    (@parse
+        meta: [$($meta:tt)*],
+        vis: [$($vis:tt)*],
+        name: $name:ident,
+        has_paths: $has_paths:ident,
+        attrs: [$($attrs:tt)*],
+        rest: [paths: [$($path:path),* $(,)?] $(, $($rest:tt)*)?]
     ) => {
-        $(#[$meta])*
+        $crate::lrs_doc!(@parse
+            meta: [$($meta)*],
+            vis: [$($vis)*],
+            name: $name,
+            has_paths: true,
+            attrs: [$($attrs)* #[openapi(paths($($path),*))]],
+            rest: [$($($rest)*)?]
+        );
+    };
+
+    (@parse
+        meta: [$($meta:tt)*],
+        vis: [$($vis:tt)*],
+        name: $name:ident,
+        has_paths: $has_paths:ident,
+        attrs: [$($attrs:tt)*],
+        rest: [schemas: [$($schema:ty),* $(,)?] $(, $($rest:tt)*)?]
+    ) => {
+        $crate::lrs_doc!(@parse
+            meta: [$($meta)*],
+            vis: [$($vis)*],
+            name: $name,
+            has_paths: $has_paths,
+            attrs: [$($attrs)* #[openapi(components(schemas($($schema),*)))]],
+            rest: [$($($rest)*)?]
+        );
+    };
+
+    (@parse
+        meta: [$($meta:tt)*],
+        vis: [$($vis:tt)*],
+        name: $name:ident,
+        has_paths: $has_paths:ident,
+        attrs: [$($attrs:tt)*],
+        rest: [info: ($($info:tt)*) $(, $($rest:tt)*)?]
+    ) => {
+        $crate::lrs_doc!(@parse
+            meta: [$($meta)*],
+            vis: [$($vis)*],
+            name: $name,
+            has_paths: $has_paths,
+            attrs: [$($attrs)* #[openapi(info($($info)*))]],
+            rest: [$($($rest)*)?]
+        );
+    };
+
+    (@parse
+        meta: [$($meta:tt)*],
+        vis: [$($vis:tt)*],
+        name: $name:ident,
+        has_paths: $has_paths:ident,
+        attrs: [$($attrs:tt)*],
+        rest: [servers: [$(($url:expr, $desc:literal $(,)?)),* $(,)?] $(, $($rest:tt)*)?]
+    ) => {
+        $crate::lrs_doc!(@parse
+            meta: [$($meta)*],
+            vis: [$($vis)*],
+            name: $name,
+            has_paths: $has_paths,
+            attrs: [$($attrs)* #[openapi(servers($((url = $url, description = $desc)),*))]],
+            rest: [$($($rest)*)?]
+        );
+    };
+
+    (@parse
+        meta: [$($meta:tt)*],
+        vis: [$($vis:tt)*],
+        name: $name:ident,
+        has_paths: $has_paths:ident,
+        attrs: [$($attrs:tt)*],
+        rest: [tags: [$(($tag_name:expr, $tag_desc:expr $(,)?)),* $(,)?] $(, $($rest:tt)*)?]
+    ) => {
+        $crate::lrs_doc!(@parse
+            meta: [$($meta)*],
+            vis: [$($vis)*],
+            name: $name,
+            has_paths: $has_paths,
+            attrs: [$($attrs)* #[openapi(tags($((name = $tag_name, description = $tag_desc)),*))]],
+            rest: [$($($rest)*)?]
+        );
+    };
+
+    (@parse
+        meta: [$($meta:tt)*],
+        vis: [$($vis:tt)*],
+        name: $name:ident,
+        has_paths: true,
+        attrs: [$($attrs:tt)*],
+        rest: []
+    ) => {
+        $($meta)*
         #[derive(::core::fmt::Debug, $crate::utoipa::OpenApi)]
-        #[openapi(paths($($path),*))]
-        $vis struct $name;
+        $($attrs)*
+        $($vis)* struct $name;
+    };
+
+    (@parse
+        meta: [$($meta:tt)*],
+        vis: [$($vis:tt)*],
+        name: $name:ident,
+        has_paths: false,
+        attrs: [$($attrs:tt)*],
+        rest: []
+    ) => {
+        ::core::compile_error!("`lrs_doc!` requires a `paths: [...]` section");
     };
 }
 

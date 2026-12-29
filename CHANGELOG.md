@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- Extended `lrs_doc!` to optionally accept `info: (...)`, `servers: [(url, description), ...]`, and `tags: [(name, description), ...]` in any order while keeping `paths: [...]` required, `schemas: [...]` optional, and full backward compatibility with `0.1.0`.
+- Added integration tests verifying `info`, `servers`, and `tags` output in the served OpenAPI JSON.
+- Updated `README.md` and crate-level docs to document the expanded `lrs_doc!` options under Advanced Usage.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

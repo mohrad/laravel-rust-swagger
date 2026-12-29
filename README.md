@@ -26,7 +26,7 @@ Add `laravel-rust-swagger` to your application's `Cargo.toml`:
 ```toml
 [dependencies]
 laravel-rust = "0.7"
-laravel-rust-swagger = "0.1"
+laravel-rust-swagger = "0.2"
 ```
 
 ## Quickstart
@@ -122,21 +122,29 @@ pub fn routes(route: &mut Router) {
 }
 ```
 
-### Custom OpenAPI attributes
+### Adding `info`, `servers`, and `tags` in `lrs_doc!`
 
-If you need attributes beyond `paths` and `schemas` (such as `servers`, `security`, `tags`, or inline `info(...)`), you can use `#[derive(OpenApi)]` and `#[openapi(...)]` directly:
+`lrs_doc!` accepts optional `info`, `servers`, and `tags` sections (in any order) alongside `paths` and optional `schemas`:
 
 ```rust
 use laravel_rust_swagger::prelude::*;
 
-#[derive(OpenApi)]
-#[openapi(
-    paths(list_pets),
-    components(schemas(Pet)),
-    info(title = "My API", version = "1.0.0")
-)]
-struct ApiDoc;
+lrs_doc! {
+    pub ApiDoc,
+    info: (title = "My API", version = "1.0.0", description = "Public REST API"),
+    paths: [list_pets],
+    schemas: [Pet],
+    servers: [
+        ("http://localhost:8000", "Local"),
+        ("https://api.example.com", "Production"),
+    ],
+    tags: [
+        ("Pets", "Pet management endpoints"),
+    ],
+}
 ```
+
+For any unmapped OpenAPI attribute (such as `security` or `modifiers`), `#[derive(OpenApi)]` remains available directly underneath.
 
 ## License
 

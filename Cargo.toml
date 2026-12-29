@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-swagger"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration for laravel-rust built on utoipa."
