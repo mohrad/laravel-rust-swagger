@@ -13,7 +13,7 @@ categories = ["web-programming", "web-programming::http-server", "development-to
 
 [dependencies]
 laravel-rust = { version = "0.7", default-features = false }
-utoipa = "6.0"
+utoipa = { version = "6.0", features = ["macros"] }
 
 [lints.rust]
 missing_debug_implementations = "warn"

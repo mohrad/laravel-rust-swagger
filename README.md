@@ -8,6 +8,7 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 
 ## Features
 
+- **Single-dependency setup** — re-exports `utoipa` (with `macros` enabled), a short `LRS` alias (`#[LRS::path(...)]`), and a convenient `prelude`, so apps only need `laravel-rust-swagger` in `Cargo.toml`.
 - **Code-first OpenAPI via `utoipa`** — serve any `utoipa::openapi::OpenApi` spec directly from your Rust handlers and schemas.
 - **L5-Swagger-style environment config** — configure routes, title/version overrides, and enable/disable toggle via `SWAGGER_*` variables.
 - **Enabled out of the box** — Swagger UI is enabled by default regardless of `APP_ENV`, and can be disabled in production with `SWAGGER_ENABLED=false` (returning `404`).
@@ -16,28 +17,43 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 
 ## Installation
 
-Add `laravel-rust-swagger` and `utoipa` to your `Cargo.toml`:
+Add `laravel-rust-swagger` to your `Cargo.toml` — no separate `utoipa` dependency is required:
 
 ```toml
 [dependencies]
 laravel-rust = "0.7"
 laravel-rust-swagger = "0.1"
-utoipa = "6.0"
 ```
 
 ## Quickstart
 
 ### Option 1: Service Provider (`src/app.rs`)
 
-Define your `utoipa::OpenApi` document and register `SwaggerServiceProvider`:
+Import `laravel_rust_swagger::prelude::*`, annotate handlers with `#[LRS::path(...)]` and schemas with `#[derive(ToSchema)]`, and register `SwaggerServiceProvider`:
 
 ```rust
 use laravel::Application;
-use laravel_rust_swagger::SwaggerServiceProvider;
-use utoipa::OpenApi;
+use laravel_rust_swagger::prelude::*;
+
+#[derive(ToSchema)]
+struct Pet {
+    id: u64,
+    name: String,
+}
+
+#[LRS::path(
+    get,
+    path = "/api/pets",
+    responses((status = 200, description = "List pets", body = [Pet]))
+)]
+async fn list_pets() {}
 
 #[derive(OpenApi)]
-#[openapi(info(title = "My API", version = "1.0.0"))]
+#[openapi(
+    paths(list_pets),
+    components(schemas(Pet)),
+    info(title = "My API", version = "1.0.0")
+)]
 struct ApiDoc;
 
 pub fn configure() -> laravel::foundation::ApplicationBuilder {
@@ -47,6 +63,8 @@ pub fn configure() -> laravel::foundation::ApplicationBuilder {
         })
 }
 ```
+
+> `LRS` is a short alias for the re-exported `utoipa` crate. `laravel_rust_swagger::prelude::*` also keeps `utoipa` in scope so macro expansions compile without adding `utoipa` to `Cargo.toml` (and `#[utoipa::path(...)]` continues to work if you prefer it).
 
 By default (unless `SWAGGER_ENABLED=false` is set):
 
@@ -77,7 +95,7 @@ Mount Swagger routes directly on a `laravel::routing::Router`, optionally wrappe
 ```rust
 use laravel::auth::Authenticate;
 use laravel::prelude::*;
-use laravel_rust_swagger::{SwaggerConfig, SwaggerRouterExt};
+use laravel_rust_swagger::prelude::*;
 
 pub fn routes(route: &mut Router) {
     let swagger = SwaggerConfig::from_env();

@@ -1,10 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use laravel_rust_swagger::{
-    DEFAULT_JSON_ROUTE, DEFAULT_ROUTE, SwaggerConfig, SwaggerRouterExt, SwaggerServiceProvider,
-    handlers,
-};
-use utoipa::{OpenApi, ToSchema};
+use laravel_rust_swagger::handlers;
+use laravel_rust_swagger::prelude::*;
 
 #[derive(ToSchema)]
 #[allow(dead_code)]
@@ -13,7 +10,7 @@ struct Pet {
     name: String,
 }
 
-#[utoipa::path(
+#[LRS::path(
     get,
     path = "/api/pets",
     responses(
@@ -214,4 +211,49 @@ async fn router_helper_registers_nothing_when_disabled() {
 
     app.get(DEFAULT_ROUTE).await.assert_not_found();
     app.get(DEFAULT_JSON_ROUTE).await.assert_not_found();
+}
+
+mod prelude_smoke {
+    use laravel::testing::prelude::*;
+    use laravel_rust_swagger::prelude::*;
+
+    #[derive(ToSchema)]
+    #[allow(dead_code)]
+    struct Item {
+        id: u64,
+    }
+
+    #[LRS::path(
+        get,
+        path = "/api/items",
+        responses((status = 200, description = "List items", body = [Item]))
+    )]
+    #[allow(dead_code)]
+    fn list_items() {}
+
+    #[derive(OpenApi)]
+    #[openapi(
+        paths(list_items),
+        components(schemas(Item)),
+        info(title = "Prelude API", version = "0.1.0")
+    )]
+    struct PreludeDoc;
+
+    #[laravel::test]
+    async fn prelude_reexports_work_without_separate_utoipa_imports() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(SwaggerServiceProvider::from_openapi::<PreludeDoc>());
+            })
+            .create();
+
+        app.get(DEFAULT_JSON_ROUTE)
+            .await
+            .assert_ok()
+            .assert_json(json!({
+                "info": { "title": "Prelude API", "version": "0.1.0" },
+                "paths": { "/api/items": {} }
+            }));
+    }
 }
