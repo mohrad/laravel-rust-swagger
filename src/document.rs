@@ -4,13 +4,10 @@ use laravel::http::{IntoResponse, Response, header};
 use laravel::view::Html;
 use utoipa::openapi::OpenApi;
 
-use crate::config::SwaggerConfig;
+use crate::assets::assets_base_route;
+use crate::config::{DEFAULT_ROUTE, SwaggerConfig};
 
 const DEFAULT_PAGE_TITLE: &str = "API Documentation";
-const SWAGGER_UI_CSS: &str = "https://unpkg.com/swagger-ui-dist@5/swagger-ui.css";
-const SWAGGER_UI_BUNDLE_JS: &str = "https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js";
-const SWAGGER_UI_PRESET_JS: &str =
-    "https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js";
 
 /// Prepared OpenAPI document and rendered Swagger UI HTML ready to be served.
 ///
@@ -47,8 +44,11 @@ impl SwaggerDocument {
         }
 
         let spec_json = openapi.to_json().map_err(|error| error.to_string());
+        let ui_route = config.normalized_route();
         let json_route = config.normalized_json_route();
-        let ui_html = render_swagger_ui(&openapi.info.title, &json_route);
+        let assets_route = assets_base_route(&ui_route);
+        let ui_html =
+            render_swagger_ui_with_assets(&openapi.info.title, &json_route, &assets_route);
 
         Self {
             openapi,
@@ -104,18 +104,31 @@ impl fmt::Debug for SwaggerDocument {
     }
 }
 
-/// Renders a lightweight Swagger UI HTML page pointing to `json_route`.
+/// Renders a self-hosted Swagger UI HTML page pointing to `json_route` and
+/// loading bundled Swagger UI assets from the default `/api/documentation/assets`
+/// prefix (no external CDN).
 ///
 /// The page title is HTML-escaped and `json_route` is encoded safely for an
 /// inline JavaScript string literal.
 #[must_use]
 pub fn render_swagger_ui(title: &str, json_route: &str) -> String {
+    render_swagger_ui_with_assets(title, json_route, &assets_base_route(DEFAULT_ROUTE))
+}
+
+/// Renders a self-hosted Swagger UI HTML page pointing to `json_route` and
+/// loading bundled Swagger UI assets from `assets_route` (no external CDN).
+///
+/// The page title and `assets_route` are HTML-escaped, and `json_route` is
+/// encoded safely for an inline JavaScript string literal.
+#[must_use]
+pub fn render_swagger_ui_with_assets(title: &str, json_route: &str, assets_route: &str) -> String {
     let page_title = if title.trim().is_empty() {
         DEFAULT_PAGE_TITLE
     } else {
         title.trim()
     };
     let escaped_title = escape_html(page_title);
+    let escaped_assets = escape_html(assets_route.trim_end_matches('/'));
     let encoded_url = encode_js_string(json_route);
 
     format!(
@@ -125,7 +138,8 @@ pub fn render_swagger_ui(title: &str, json_route: &str) -> String {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{escaped_title}</title>
-    <link rel="stylesheet" href="{SWAGGER_UI_CSS}">
+    <link rel="icon" type="image/png" href="{escaped_assets}/favicon-32x32.png" sizes="32x32">
+    <link rel="stylesheet" href="{escaped_assets}/swagger-ui.css">
     <style>
         html {{ box-sizing: border-box; overflow-y: scroll; }}
         *, *::before, *::after {{ box-sizing: inherit; }}
@@ -134,8 +148,8 @@ pub fn render_swagger_ui(title: &str, json_route: &str) -> String {
 </head>
 <body>
     <div id="swagger-ui"></div>
-    <script src="{SWAGGER_UI_BUNDLE_JS}" crossorigin></script>
-    <script src="{SWAGGER_UI_PRESET_JS}" crossorigin></script>
+    <script src="{escaped_assets}/swagger-ui-bundle.js"></script>
+    <script src="{escaped_assets}/swagger-ui-standalone-preset.js"></script>
     <script>
         window.onload = function () {{
             window.ui = SwaggerUIBundle({{
@@ -204,7 +218,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_swagger_ui_html_with_escaped_title_and_json_url() {
+    fn renders_swagger_ui_html_with_local_assets_and_no_cdn() {
         let html = render_swagger_ui(
             r#"Orders & "Billing" <API>"#,
             "/api/docs/openapi.json?x=</script>",
@@ -213,8 +227,40 @@ mod tests {
         assert!(html.contains("<!DOCTYPE html>"));
         assert!(html.contains("<title>Orders &amp; &quot;Billing&quot; &lt;API&gt;</title>"));
         assert!(html.contains(r#"<div id="swagger-ui"></div>"#));
+        assert!(html.contains(r#"href="/api/documentation/assets/swagger-ui.css""#));
+        assert!(html.contains(r#"href="/api/documentation/assets/favicon-32x32.png""#));
+        assert!(html.contains(r#"src="/api/documentation/assets/swagger-ui-bundle.js""#));
+        assert!(
+            html.contains(r#"src="/api/documentation/assets/swagger-ui-standalone-preset.js""#)
+        );
         assert!(html.contains(r#"url: "/api/docs/openapi.json?x=\u003C/script\u003E""#));
         assert!(html.contains("SwaggerUIBundle"));
+        assert!(!html.contains("unpkg.com"));
+        assert!(!html.contains("jsdelivr"));
+        assert!(!html.contains("https://"));
+        assert!(!html.contains("http://"));
+    }
+
+    #[test]
+    fn document_uses_custom_route_prefix_for_local_assets() {
+        let openapi = OpenApi::new(Info::new("Custom API", "1.0.0"), Paths::new());
+        let config = SwaggerConfig::default()
+            .with_route("/docs")
+            .with_json_route("/docs/openapi.json");
+
+        let document = SwaggerDocument::new(openapi, &config);
+
+        assert!(
+            document
+                .html()
+                .contains(r#"href="/docs/assets/swagger-ui.css""#)
+        );
+        assert!(
+            document
+                .html()
+                .contains(r#"src="/docs/assets/swagger-ui-bundle.js""#)
+        );
+        assert!(!document.html().contains("unpkg.com"));
     }
 
     #[test]

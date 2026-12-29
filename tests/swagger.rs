@@ -46,7 +46,12 @@ async fn provider_serves_swagger_ui_and_openapi_json_by_default() {
         .assert_header_contains("content-type", "text/html")
         .assert_see_html("<title>Pet Store API</title>")
         .assert_see_html(r#"<div id="swagger-ui"></div>"#)
-        .assert_see_html(r#"url: "/api/documentation/openapi.json""#);
+        .assert_see_html(r#"href="/api/documentation/assets/swagger-ui.css""#)
+        .assert_see_html(r#"src="/api/documentation/assets/swagger-ui-bundle.js""#)
+        .assert_see_html(r#"src="/api/documentation/assets/swagger-ui-standalone-preset.js""#)
+        .assert_see_html(r#"url: "/api/documentation/openapi.json""#)
+        .assert_dont_see("unpkg.com")
+        .assert_dont_see("https://");
 
     app.get(DEFAULT_JSON_ROUTE)
         .await
@@ -72,6 +77,36 @@ async fn provider_serves_swagger_ui_and_openapi_json_by_default() {
 }
 
 #[laravel::test]
+async fn provider_serves_all_embedded_swagger_ui_assets_locally() {
+    let app = configure().create();
+
+    let expected_assets = [
+        ("swagger-ui.css", "text/css"),
+        ("swagger-ui-bundle.js", "application/javascript"),
+        ("swagger-ui-standalone-preset.js", "application/javascript"),
+        ("favicon-32x32.png", "image/png"),
+    ];
+
+    for (file, content_type) in expected_assets {
+        let response = app.get(format!("/api/documentation/assets/{file}")).await;
+
+        response
+            .assert_ok()
+            .assert_header_contains("content-type", content_type)
+            .assert_header_contains("cache-control", "max-age=");
+
+        assert!(
+            !response.bytes().is_empty(),
+            "asset {file} should be non-empty"
+        );
+    }
+
+    app.get("/api/documentation/assets/nonexistent.js")
+        .await
+        .assert_not_found();
+}
+
+#[laravel::test]
 async fn provider_returns_not_found_when_explicitly_disabled() {
     for value in ["false", "0", "no", "off"] {
         let app = configure()
@@ -80,6 +115,9 @@ async fn provider_returns_not_found_when_explicitly_disabled() {
 
         app.get(DEFAULT_ROUTE).await.assert_not_found();
         app.get(DEFAULT_JSON_ROUTE).await.assert_not_found();
+        app.get("/api/documentation/assets/swagger-ui.css")
+            .await
+            .assert_not_found();
     }
 }
 
@@ -103,7 +141,14 @@ async fn provider_respects_custom_routes_and_metadata_overrides() {
         .await
         .assert_ok()
         .assert_see_html("<title>Custom Pets API</title>")
-        .assert_see_html(r#"url: "/docs/spec.json""#);
+        .assert_see_html(r#"href="/docs/assets/swagger-ui.css""#)
+        .assert_see_html(r#"url: "/docs/spec.json""#)
+        .assert_dont_see("unpkg.com");
+
+    app.get("/docs/assets/swagger-ui.css")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "text/css");
 
     app.get("/docs/spec.json")
         .await
@@ -182,7 +227,14 @@ async fn router_helper_registers_routes_when_enabled() {
         .assert_ok()
         .assert_header_contains("content-type", "text/html")
         .assert_see_html("<title>Router Helper API</title>")
-        .assert_see_html(r#"url: "/swagger/openapi.json""#);
+        .assert_see_html(r#"href="/swagger/assets/swagger-ui.css""#)
+        .assert_see_html(r#"url: "/swagger/openapi.json""#)
+        .assert_dont_see("unpkg.com");
+
+    app.get("/swagger/assets/swagger-ui-bundle.js")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "application/javascript");
 
     app.get("/swagger/openapi.json")
         .await

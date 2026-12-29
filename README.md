@@ -14,6 +14,7 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 ## Features
 
 - **Single-dependency setup** — exports `prelude::*`, `#[LRS::path(...)]`, `#[derive(ToSchema)]`, and `lrs_doc!` out of the box.
+- **Self-hosted & offline-ready** — Swagger UI v5 static assets are embedded directly in the binary and served locally (no external CDN).
 - **Code-first OpenAPI** — generates OpenAPI 3.1 JSON specs directly from your Rust handlers and schemas.
 - **L5-Swagger-style configuration** — configure routes, title/version overrides, and toggling via `SWAGGER_*` environment variables.
 - **Flexible mounting** — register via `SwaggerServiceProvider` or attach directly to any `Router` with middleware.
@@ -64,9 +65,9 @@ pub fn configure() -> laravel::foundation::ApplicationBuilder {
 }
 ```
 
-Once registered, two endpoints are served out of the box:
+Once registered, your documentation is served locally out of the box (offline-ready, no external CDN):
 
-- `GET /api/documentation` — Swagger UI (loads Swagger UI v5 assets from the `unpkg.com` CDN)
+- `GET /api/documentation` — Swagger UI (bundled v5 assets served from `/api/documentation/assets/*`)
 - `GET /api/documentation/openapi.json` — OpenAPI JSON specification
 
 `lrs_doc!` also accepts optional visibility (`pub ApiDoc`) and lets you omit `schemas: [...]`.

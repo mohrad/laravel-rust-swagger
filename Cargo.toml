@@ -1,21 +1,24 @@
 [package]
 name = "laravel-rust-swagger"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.99"
-description = "Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration for laravel-rust built on utoipa."
+description = "Lightweight, L5-Swagger-inspired, code-first OpenAPI 3.1 and Swagger UI integration for laravel-rust"
 readme = "README.md"
 license = "MIT"
 documentation = "https://docs.rs/laravel-rust-swagger"
 repository = "https://github.com/mohrad/laravel-rust-swagger"
-keywords = ["laravel", "swagger", "openapi", "utoipa", "web"]
-categories = ["web-programming", "web-programming::http-server", "development-tools"]
+homepage = "https://github.com/mohrad/laravel-rust-swagger"
+keywords = ["laravel-rust", "swagger", "openapi", "l5-swagger", "api-docs"]
+categories = ["web-programming", "api-bindings"]
 include = [
-    "/src",
-    "/tests",
-    "/README.md",
-    "/CHANGELOG.md",
-    "/LICENSE",
+    "src/**/*",
+    "tests/**/*",
+    "assets/**/*",
+    "Cargo.toml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
 ]
 
 [dependencies]

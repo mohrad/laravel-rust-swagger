@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-29
+
+### Fixed
+
+- Bundled Swagger UI v5 static assets (`swagger-ui.css`, `swagger-ui-bundle.js`, `swagger-ui-standalone-preset.js`, `favicon-32x32.png`) directly into the crate binary with `include_bytes!` and served them locally under `<SWAGGER_ROUTE>/assets/{file}` with `Content-Type` and `Cache-Control` headers—Swagger UI now works completely offline with no `unpkg.com` CDN dependency.
+- Updated `Cargo.toml` with an explicit `include` allowlist (`src/**/*`, `tests/**/*`, `assets/**/*`, `Cargo.toml`, `README.md`, `CHANGELOG.md`, `LICENSE`), `homepage`, and refined crates.io discovery metadata.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

@@ -1,12 +1,14 @@
 use std::sync::Arc;
 
-use laravel::routing::Router;
+use laravel::routing::{Params, Router};
 use utoipa::openapi::OpenApi;
 
+use crate::assets::{asset_response, assets_route_pattern};
 use crate::config::SwaggerConfig;
 use crate::document::SwaggerDocument;
 
-/// Registers the Swagger UI and OpenAPI JSON routes on a [`Router`].
+/// Registers the Swagger UI, OpenAPI JSON, and embedded Swagger UI asset routes
+/// on a [`Router`].
 ///
 /// When `config.enabled` is `false`, nothing is registered so requests to the
 /// configured paths receive `404`.
@@ -21,6 +23,7 @@ pub fn register_routes(route: &mut Router, openapi: OpenApi, config: &SwaggerCon
 
     let ui_route = config.normalized_route();
     let json_route = config.normalized_json_route();
+    let assets_route = assets_route_pattern(&ui_route);
     let document = Arc::new(SwaggerDocument::new(openapi, config));
 
     let ui_document = Arc::clone(&document);
@@ -32,6 +35,10 @@ pub fn register_routes(route: &mut Router, openapi: OpenApi, config: &SwaggerCon
     route.get(&json_route, move || {
         let document = Arc::clone(&document);
         async move { document.json_response() }
+    });
+
+    route.get(&assets_route, async |Params(file): Params<String>| {
+        asset_response(&file)
     });
 }
 

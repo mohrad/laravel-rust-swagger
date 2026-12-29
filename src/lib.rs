@@ -9,8 +9,9 @@
 //! # Quickstart
 //!
 //! Register [`SwaggerServiceProvider`] in `src/app.rs` to serve Swagger UI at
-//! `/api/documentation` (loading Swagger UI v5 assets from the `unpkg.com` CDN)
-//! and the OpenAPI JSON spec at `/api/documentation/openapi.json`:
+//! `/api/documentation` (with Swagger UI v5 assets bundled and served locally,
+//! offline-ready with no external CDN) and the OpenAPI JSON spec at
+//! `/api/documentation/openapi.json`:
 //!
 //! ```no_run
 //! use laravel::Application;
@@ -69,6 +70,7 @@
 
 #![warn(missing_docs)]
 
+mod assets;
 mod config;
 mod document;
 pub mod handlers;
@@ -76,7 +78,7 @@ mod provider;
 mod routing;
 
 pub use crate::config::{DEFAULT_JSON_ROUTE, DEFAULT_ROUTE, SwaggerConfig};
-pub use crate::document::{SwaggerDocument, render_swagger_ui};
+pub use crate::document::{SwaggerDocument, render_swagger_ui, render_swagger_ui_with_assets};
 pub use crate::provider::SwaggerServiceProvider;
 pub use crate::routing::{SwaggerRouterExt, register_routes};
 pub use utoipa;

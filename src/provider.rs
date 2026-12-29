@@ -5,6 +5,7 @@ use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 use utoipa::openapi::OpenApi;
 
+use crate::assets::assets_route_pattern;
 use crate::config::SwaggerConfig;
 use crate::document::SwaggerDocument;
 use crate::handlers;
@@ -70,12 +71,14 @@ impl ServiceProvider for SwaggerServiceProvider {
 
         let ui_route = config.normalized_route();
         let json_route = config.normalized_json_route();
+        let assets_route = assets_route_pattern(&ui_route);
         let document = SwaggerDocument::new(self.openapi.clone(), &config);
 
         app.instance(document);
         app.routing().routes(move |route| {
             route.get(&ui_route, handlers::ui);
             route.get(&json_route, handlers::openapi_json);
+            route.get(&assets_route, handlers::asset);
         });
     }
 }

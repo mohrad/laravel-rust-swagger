@@ -14,8 +14,10 @@
 
 use laravel::container::Inject;
 use laravel::http::Response;
+use laravel::routing::Params;
 use laravel::view::Html;
 
+use crate::assets;
 use crate::document::SwaggerDocument;
 
 /// Serves the Swagger UI HTML page.
@@ -26,4 +28,9 @@ pub async fn ui(document: Inject<SwaggerDocument>) -> Html {
 /// Serves the OpenAPI JSON specification.
 pub async fn openapi_json(document: Inject<SwaggerDocument>) -> Response {
     document.json_response()
+}
+
+/// Serves an embedded Swagger UI static asset by filename.
+pub async fn asset(Params(file): Params<String>) -> Response {
+    assets::asset_response(&file)
 }
