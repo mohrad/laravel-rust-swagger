@@ -1,17 +1,16 @@
 //! Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration
-//! for [`laravel-rust`](https://crates.io/crates/laravel-rust) `0.7`, built on
-//! [`utoipa`](https://crates.io/crates/utoipa).
+//! for [`laravel-rust`](https://crates.io/crates/laravel-rust) `0.7`.
 //!
-//! This crate re-exports [`utoipa`] (and a short [`LRS`] alias) with the
-//! `macros` feature enabled so applications only need `laravel-rust-swagger` in
-//! `Cargo.toml`—no separate `utoipa` dependency is required.
+//! Exports [`prelude`] (`#[LRS::path(...)]`, `#[derive(ToSchema)]`, [`lrs_doc!`],
+//! [`SwaggerServiceProvider`], [`SwaggerConfig`]) backed by a bundled
+//! [`utoipa`] `6.0` re-export, so apps only need `laravel-rust-swagger` in
+//! `Cargo.toml`.
 //!
-//! # Quickstart with [`SwaggerServiceProvider`]
+//! # Quickstart
 //!
-//! Register [`SwaggerServiceProvider`] in `src/app.rs` to automatically load
-//! [`SwaggerConfig`] from the environment and expose both the OpenAPI JSON
-//! document and Swagger UI routes (enabled by default; set
-//! `SWAGGER_ENABLED=false` to disable in production):
+//! Register [`SwaggerServiceProvider`] in `src/app.rs` to serve Swagger UI at
+//! `/api/documentation` (loading Swagger UI v5 assets from the `unpkg.com` CDN)
+//! and the OpenAPI JSON spec at `/api/documentation/openapi.json`:
 //!
 //! ```no_run
 //! use laravel::Application;
@@ -43,20 +42,15 @@
 //!     .create();
 //! ```
 //!
-//! Prefer full control over `#[openapi(...)]` attributes (such as `servers`,
-//! `security`, `tags`, or inline `info(...)`)? `#[derive(OpenApi)]` continues
-//! to work directly as well.
-//!
-//! By default, Swagger UI is served at `/api/documentation` (loading Swagger UI
-//! v5 CSS/JS assets from the `unpkg.com` CDN) and the OpenAPI JSON spec is
-//! served at `/api/documentation/openapi.json`. Set `SWAGGER_ENABLED=false` in
-//! production to disable both endpoints (`404`). See [`SwaggerConfig`] for all
-//! `SWAGGER_*` environment variables.
+//! Set `SWAGGER_ENABLED=false` in production to disable both endpoints (`404`).
+//! See [`SwaggerConfig`] for all `SWAGGER_*` environment variables, and use
+//! `#[derive(OpenApi)]` directly when you need advanced attributes such as
+//! `servers`, `security`, or `tags`.
 //!
 //! # Manual route registration
 //!
-//! To mount Swagger UI inside a specific route group or attach custom middleware,
-//! use [`register_routes`] or the [`SwaggerRouterExt`] extension trait on
+//! To mount Swagger UI inside a route group or attach custom middleware, use
+//! [`register_routes`] or [`SwaggerRouterExt::swagger`] on
 //! [`laravel::routing::Router`]:
 //!
 //! ```no_run
