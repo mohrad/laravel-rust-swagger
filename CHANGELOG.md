@@ -9,10 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `SwaggerConfig` with `from_env()`, `from_laravel_env(&Env)`, and fluent builder methods supporting `SWAGGER_ENABLED`, `SWAGGER_ROUTE`, `SWAGGER_JSON_ROUTE`, `SWAGGER_TITLE`, and `SWAGGER_VERSION`.
-- `SwaggerServiceProvider` for registering Swagger configuration, document state, and routes in `laravel-rust` `0.7` applications.
-- `register_routes` and `SwaggerRouterExt::swagger` helpers for direct registration on `laravel::routing::Router` (including inside middleware groups).
-- `SwaggerDocument` and `render_swagger_ui` for serving the OpenAPI JSON spec (`utoipa::openapi::OpenApi`) and Swagger UI HTML page.
-- `lrs_doc!` declarative macro for defining `OpenApi` document structs cleanly with `paths: [...]` and optional `schemas: [...]`.
-- `utoipa` re-export (`laravel_rust_swagger::utoipa`), short `LRS` alias (`#[LRS::path(...)]`), and `prelude` module (`lrs_doc`, `LRS`, `utoipa`, `OpenApi`, `ToSchema`, `path`, etc.) for single-dependency usage without adding `utoipa` to `Cargo.toml`.
-- Enabled by default regardless of `APP_ENV`; setting `SWAGGER_ENABLED=false` (or `0`, `no`, `off`) registers no routes (`404`).
+- Single-dependency `utoipa` `6.0` re-export (`laravel_rust_swagger::utoipa`), short `LRS` alias (`#[LRS::path(...)]`), and `prelude` module (`lrs_doc`, `LRS`, `utoipa`, `OpenApi`, `ToSchema`, `path`, etc.)—no separate `utoipa` entry needed in `Cargo.toml`.
+- `lrs_doc!` declarative macro for defining `OpenApi` document structs cleanly with `paths: [...]` and optional `schemas: [...]` (with full `#[derive(OpenApi)]` still supported for advanced attributes like `servers` and `security`).
+- `SwaggerServiceProvider`, `register_routes`, and `SwaggerRouterExt::swagger` for mounting Swagger UI (via `unpkg.com` CDN) and OpenAPI JSON routes in `laravel-rust` `0.7` applications.
+- `SwaggerConfig` (`from_env()`, `from_laravel_env(&Env)`, and fluent builders) reading `SWAGGER_ENABLED` (default `true`; set `SWAGGER_ENABLED=false` in production to return `404`), `SWAGGER_ROUTE`, `SWAGGER_JSON_ROUTE`, `SWAGGER_TITLE`, and `SWAGGER_VERSION`.
+- `SwaggerDocument` and `render_swagger_ui` for serving the OpenAPI JSON spec and HTML-escaped Swagger UI page.

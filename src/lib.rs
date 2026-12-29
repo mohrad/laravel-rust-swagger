@@ -43,8 +43,15 @@
 //!     .create();
 //! ```
 //!
-//! Prefer full control over `#[openapi(...)]` attributes? `#[derive(OpenApi)]`
-//! continues to work directly as well.
+//! Prefer full control over `#[openapi(...)]` attributes (such as `servers`,
+//! `security`, `tags`, or inline `info(...)`)? `#[derive(OpenApi)]` continues
+//! to work directly as well.
+//!
+//! By default, Swagger UI is served at `/api/documentation` (loading Swagger UI
+//! v5 CSS/JS assets from the `unpkg.com` CDN) and the OpenAPI JSON spec is
+//! served at `/api/documentation/openapi.json`. Set `SWAGGER_ENABLED=false` in
+//! production to disable both endpoints (`404`). See [`SwaggerConfig`] for all
+//! `SWAGGER_*` environment variables.
 //!
 //! # Manual route registration
 //!

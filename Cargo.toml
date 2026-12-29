@@ -10,6 +10,13 @@ documentation = "https://docs.rs/laravel-rust-swagger"
 repository = "https://github.com/mohrad/laravel-rust-swagger"
 keywords = ["laravel", "swagger", "openapi", "utoipa", "web"]
 categories = ["web-programming", "web-programming::http-server", "development-tools"]
+include = [
+    "/src",
+    "/tests",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+]
 
 [dependencies]
 laravel-rust = { version = "0.7", default-features = false }

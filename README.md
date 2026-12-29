@@ -62,13 +62,13 @@ pub fn configure() -> laravel::foundation::ApplicationBuilder {
 }
 ```
 
-> `lrs_doc!` also supports optional visibility (`pub ApiDoc`) and omitting `schemas: [...]`. If you need advanced `utoipa` attributes (such as security schemes, tags, or inline `info(...)`), `#[derive(OpenApi)]` and `#[openapi(...)]` continue to work directly as well.
+> `lrs_doc!` also supports optional visibility (`pub ApiDoc`) and omitting `schemas: [...]`. If you need advanced OpenAPI attributes (such as `servers`, `security`, `tags`, or inline `info(...)`), `#[derive(OpenApi)]` and `#[openapi(...)]` continue to work directly as well.
 >
 > `LRS` is a short alias for the re-exported `utoipa` crate. `laravel_rust_swagger::prelude::*` keeps `utoipa` in scope so macro expansions compile without adding `utoipa` to `Cargo.toml` (and `#[utoipa::path(...)]` continues to work if you prefer it).
 
 By default (unless `SWAGGER_ENABLED=false` is set):
 
-- Swagger UI is served at `GET /api/documentation`
+- Swagger UI is served at `GET /api/documentation` (loads Swagger UI v5 CSS/JS assets from the `unpkg.com` CDN)
 - OpenAPI JSON is served at `GET /api/documentation/openapi.json`
 
 To disable Swagger UI in production, set `SWAGGER_ENABLED=false` in your environment.
@@ -113,10 +113,12 @@ pub fn routes(route: &mut Router) {
 | Variable | Default | Description |
 | --- | --- | --- |
 | `SWAGGER_ENABLED` | `true` | Enables or disables Swagger UI and OpenAPI JSON routes regardless of `APP_ENV`. Set `SWAGGER_ENABLED=false` (or `0`, `no`, `off`) to disable in production (`404`). |
-| `SWAGGER_ROUTE` | `/api/documentation` | URI path for the Swagger UI HTML page. |
+| `SWAGGER_ROUTE` | `/api/documentation` | URI path for the Swagger UI HTML page (loads Swagger UI v5 assets from `unpkg.com` CDN). |
 | `SWAGGER_JSON_ROUTE` | `/api/documentation/openapi.json` | URI path for the OpenAPI JSON specification. |
 | `SWAGGER_TITLE` | *(none)* | Optional override for `info.title` and the HTML `<title>`. |
 | `SWAGGER_VERSION` | *(none)* | Optional override for `info.version`. |
+
+> **Production note:** Swagger UI is enabled by default so local setups work with zero configuration. Set `SWAGGER_ENABLED=false` in production environments if you do not want documentation endpoints exposed publicly.
 
 ## License
 
