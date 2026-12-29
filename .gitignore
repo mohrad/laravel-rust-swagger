@@ -1,0 +1,7 @@
+/target
+Cargo.lock
+.env
+.env.testing
+.DS_Store
+*.swp
+*.swo

@@ -1,0 +1,91 @@
+use std::fmt;
+
+use laravel::config::{Config, Env};
+use laravel::container::Registrar;
+use laravel::foundation::ServiceProvider;
+use utoipa::openapi::OpenApi;
+
+use crate::config::SwaggerConfig;
+use crate::document::SwaggerDocument;
+use crate::handlers;
+
+/// Service provider that registers [`SwaggerConfig`], [`SwaggerDocument`], and
+/// the Swagger UI / OpenAPI JSON routes in a `laravel-rust` application.
+///
+/// By default, [`SwaggerServiceProvider::new`] loads [`SwaggerConfig`] from the
+/// application's environment during [`ServiceProvider::config`], so consuming
+/// applications can still override settings in `Application::configure().with_config(...)`.
+///
+/// When [`SwaggerConfig::enabled`] is `false`, no routes are registered and
+/// requests to the configured paths return `404`.
+#[derive(Clone)]
+pub struct SwaggerServiceProvider {
+    openapi: OpenApi,
+    config: Option<SwaggerConfig>,
+}
+
+impl SwaggerServiceProvider {
+    /// Creates a provider serving `openapi` using configuration loaded from the
+    /// environment.
+    #[must_use]
+    pub fn new(openapi: OpenApi) -> Self {
+        Self {
+            openapi,
+            config: None,
+        }
+    }
+
+    /// Creates a provider from any type implementing [`utoipa::OpenApi`].
+    #[must_use]
+    pub fn from_openapi<T: utoipa::OpenApi>() -> Self {
+        Self::new(T::openapi())
+    }
+
+    /// Creates a provider using an explicit [`SwaggerConfig`] instead of reading
+    /// from the environment.
+    #[must_use]
+    pub fn with_config(openapi: OpenApi, config: SwaggerConfig) -> Self {
+        Self {
+            openapi,
+            config: Some(config),
+        }
+    }
+}
+
+impl ServiceProvider for SwaggerServiceProvider {
+    fn config(&self, config: &mut Config, env: &Env) {
+        let swagger = self
+            .config
+            .clone()
+            .unwrap_or_else(|| SwaggerConfig::from_laravel_env(env));
+
+        config.set(swagger);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        let config = app.config().section::<SwaggerConfig>().clone();
+        if !config.enabled {
+            return;
+        }
+
+        let ui_route = config.normalized_route();
+        let json_route = config.normalized_json_route();
+        let document = SwaggerDocument::new(self.openapi.clone(), &config);
+
+        app.instance(document);
+        app.routing().routes(move |route| {
+            route.get(&ui_route, handlers::ui);
+            route.get(&json_route, handlers::openapi_json);
+        });
+    }
+}
+
+impl fmt::Debug for SwaggerServiceProvider {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SwaggerServiceProvider")
+            .field("title", &self.openapi.info.title)
+            .field("version", &self.openapi.info.version)
+            .field("config", &self.config)
+            .finish()
+    }
+}

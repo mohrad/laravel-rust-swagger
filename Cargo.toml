@@ -1,0 +1,25 @@
+[package]
+name = "laravel-rust-swagger"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration for laravel-rust built on utoipa."
+readme = "README.md"
+license = "MIT"
+documentation = "https://docs.rs/laravel-rust-swagger"
+repository = "https://github.com/mohrad/laravel-rust-swagger"
+keywords = ["laravel", "swagger", "openapi", "utoipa", "web"]
+categories = ["web-programming", "web-programming::http-server", "development-tools"]
+
+[dependencies]
+laravel-rust = { version = "0.7", default-features = false }
+utoipa = "6.0"
+
+[lints.rust]
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+doc_markdown = "allow"
+module_name_repetitions = "allow"

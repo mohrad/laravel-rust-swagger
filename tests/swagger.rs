@@ -1,0 +1,217 @@
+use laravel::foundation::ApplicationBuilder;
+use laravel::testing::prelude::*;
+use laravel_rust_swagger::{
+    DEFAULT_JSON_ROUTE, DEFAULT_ROUTE, SwaggerConfig, SwaggerRouterExt, SwaggerServiceProvider,
+    handlers,
+};
+use utoipa::{OpenApi, ToSchema};
+
+#[derive(ToSchema)]
+#[allow(dead_code)]
+struct Pet {
+    id: u64,
+    name: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/pets",
+    responses(
+        (status = 200, description = "List pets", body = [Pet])
+    )
+)]
+#[allow(dead_code)]
+fn list_pets() {}
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(list_pets),
+    components(schemas(Pet)),
+    info(title = "Pet Store API", version = "1.0.0")
+)]
+struct ApiDoc;
+
+fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_providers(|providers| {
+            providers.add(SwaggerServiceProvider::from_openapi::<ApiDoc>());
+        })
+}
+
+#[laravel::test]
+async fn provider_serves_swagger_ui_and_openapi_json_by_default() {
+    let app = configure().with_env("APP_ENV", "production").create();
+
+    app.get(DEFAULT_ROUTE)
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "text/html")
+        .assert_see_html("<title>Pet Store API</title>")
+        .assert_see_html(r#"<div id="swagger-ui"></div>"#)
+        .assert_see_html(r#"url: "/api/documentation/openapi.json""#);
+
+    app.get(DEFAULT_JSON_ROUTE)
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "application/json")
+        .assert_json(json!({
+            "info": {
+                "title": "Pet Store API",
+                "version": "1.0.0"
+            },
+            "paths": {
+                "/api/pets": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "List pets"
+                            }
+                        }
+                    }
+                }
+            }
+        }));
+}
+
+#[laravel::test]
+async fn provider_returns_not_found_when_explicitly_disabled() {
+    for value in ["false", "0", "no", "off"] {
+        let app = configure()
+            .with_envs([("APP_ENV", "production"), ("SWAGGER_ENABLED", value)])
+            .create();
+
+        app.get(DEFAULT_ROUTE).await.assert_not_found();
+        app.get(DEFAULT_JSON_ROUTE).await.assert_not_found();
+    }
+}
+
+#[laravel::test]
+async fn provider_respects_custom_routes_and_metadata_overrides() {
+    let app = configure()
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("SWAGGER_ENABLED", "true"),
+            ("SWAGGER_ROUTE", "/docs"),
+            ("SWAGGER_JSON_ROUTE", "/docs/spec.json"),
+            ("SWAGGER_TITLE", "Custom Pets API"),
+            ("SWAGGER_VERSION", "2.5.0"),
+        ])
+        .create();
+
+    app.get(DEFAULT_ROUTE).await.assert_not_found();
+    app.get(DEFAULT_JSON_ROUTE).await.assert_not_found();
+
+    app.get("/docs")
+        .await
+        .assert_ok()
+        .assert_see_html("<title>Custom Pets API</title>")
+        .assert_see_html(r#"url: "/docs/spec.json""#);
+
+    app.get("/docs/spec.json")
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "info": {
+                "title": "Custom Pets API",
+                "version": "2.5.0"
+            }
+        }));
+}
+
+#[laravel::test]
+async fn provider_allows_app_config_callback_overrides() {
+    let app = configure()
+        .with_env("SWAGGER_ENABLED", "false")
+        .with_config(|config, _| {
+            let swagger = config.section_mut::<SwaggerConfig>();
+            swagger.enabled = true;
+            swagger.title = Some("App Overridden API".to_owned());
+        })
+        .create();
+
+    app.get(DEFAULT_ROUTE)
+        .await
+        .assert_ok()
+        .assert_see_html("<title>App Overridden API</title>");
+
+    app.get(DEFAULT_JSON_ROUTE)
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "info": {
+                "title": "App Overridden API"
+            }
+        }));
+}
+
+#[laravel::test]
+async fn provider_routes_can_be_linked_by_handler() {
+    let app = configure().with_env("APP_ENV", "local").create();
+
+    app.scope(async || {
+        assert_eq!(
+            route!(handlers::ui).unwrap(),
+            "http://localhost/api/documentation"
+        );
+        assert_eq!(
+            route!(handlers::openapi_json).unwrap(),
+            "http://localhost/api/documentation/openapi.json"
+        );
+    })
+    .await;
+}
+
+#[laravel::test]
+async fn router_helper_registers_routes_when_enabled() {
+    let config = SwaggerConfig::default()
+        .with_enabled(true)
+        .with_route("/swagger")
+        .with_json_route("/swagger/openapi.json")
+        .with_title("Router Helper API")
+        .with_version("0.9.0");
+
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_routing(move |routing, _| {
+            routing.routes(move |route| {
+                route.swagger(ApiDoc::openapi(), &config);
+            });
+        })
+        .create();
+
+    app.get("/swagger")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "text/html")
+        .assert_see_html("<title>Router Helper API</title>")
+        .assert_see_html(r#"url: "/swagger/openapi.json""#);
+
+    app.get("/swagger/openapi.json")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "application/json")
+        .assert_json(json!({
+            "info": {
+                "title": "Router Helper API",
+                "version": "0.9.0"
+            }
+        }));
+}
+
+#[laravel::test]
+async fn router_helper_registers_nothing_when_disabled() {
+    let config = SwaggerConfig::default().with_enabled(false);
+
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_routing(move |routing, _| {
+            routing.routes(move |route| {
+                route.swagger(ApiDoc::openapi(), &config);
+            });
+        })
+        .create();
+
+    app.get(DEFAULT_ROUTE).await.assert_not_found();
+    app.get(DEFAULT_JSON_ROUTE).await.assert_not_found();
+}
