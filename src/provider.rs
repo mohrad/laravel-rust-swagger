@@ -3,6 +3,7 @@ use std::fmt;
 use laravel::config::{Config, Env};
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
+use laravel::http::{IntoMiddleware, MiddlewareGroup};
 use utoipa::openapi::OpenApi;
 
 use crate::assets::assets_route_pattern;
@@ -23,6 +24,7 @@ use crate::handlers;
 pub struct SwaggerServiceProvider {
     openapi: OpenApi,
     config: Option<SwaggerConfig>,
+    middleware: MiddlewareGroup,
 }
 
 impl SwaggerServiceProvider {
@@ -33,6 +35,7 @@ impl SwaggerServiceProvider {
         Self {
             openapi,
             config: None,
+            middleware: MiddlewareGroup::new(),
         }
     }
 
@@ -49,7 +52,18 @@ impl SwaggerServiceProvider {
         Self {
             openapi,
             config: Some(config),
+            middleware: MiddlewareGroup::new(),
         }
+    }
+
+    /// Attaches middleware to the Swagger UI, OpenAPI JSON, and embedded asset
+    /// routes registered by this provider.
+    ///
+    /// May be called multiple times to stack middleware in registration order.
+    #[must_use]
+    pub fn middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.middleware.append(middleware);
+        self
     }
 }
 
@@ -73,22 +87,34 @@ impl ServiceProvider for SwaggerServiceProvider {
         let json_route = config.normalized_json_route();
         let assets_route = assets_route_pattern(&ui_route);
         let document = SwaggerDocument::new(self.openapi.clone(), &config);
+        let middleware = self.middleware.clone();
 
         app.instance(document);
         app.routing().routes(move |route| {
-            route.get(&ui_route, handlers::ui);
-            route.get(&json_route, handlers::openapi_json);
-            route.get(&assets_route, handlers::asset);
+            if middleware.is_empty() {
+                route.get(&ui_route, handlers::ui);
+                route.get(&json_route, handlers::openapi_json);
+                route.get(&assets_route, handlers::asset);
+            } else {
+                route.middleware(middleware).group(|route| {
+                    route.get(&ui_route, handlers::ui);
+                    route.get(&json_route, handlers::openapi_json);
+                    route.get(&assets_route, handlers::asset);
+                });
+            }
         });
     }
 }
 
 impl fmt::Debug for SwaggerServiceProvider {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let middleware: Vec<_> = self.middleware.names().collect();
+
         f.debug_struct("SwaggerServiceProvider")
             .field("title", &self.openapi.info.title)
             .field("version", &self.openapi.info.version)
             .field("config", &self.config)
+            .field("middleware", &middleware)
             .finish()
     }
 }

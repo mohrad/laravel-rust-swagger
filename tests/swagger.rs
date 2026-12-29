@@ -500,4 +500,218 @@ mod lrs_doc_macro_smoke {
                 }
             }));
     }
+
+    lrs_doc! {
+        pub SecuredApiDoc,
+        info: (title = "Secured API", version = "1.0.0"),
+        paths: [nested::show, nested::ping],
+        schemas: [DemoItem],
+        security: [
+            bearer("bearer_auth"),
+            bearer("jwt_auth", "JWT"),
+            api_key("api_key_header", header: "X-API-Key"),
+            api_key("api_key_query", query: "api_key"),
+            api_key("api_key_cookie", cookie: "session_token"),
+            basic("basic_auth"),
+        ],
+    }
+
+    lrs_doc! {
+        SecurityWithoutSchemasDoc,
+        paths: [nested::ping],
+        security = [
+            bearer("token_auth", format: "JWT"),
+            api_key("service_key", header: "X-Service-Key"),
+        ],
+    }
+
+    #[laravel::test]
+    async fn lrs_doc_security_schemes_appear_in_openapi_components() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(SwaggerServiceProvider::from_openapi::<SecuredApiDoc>());
+            })
+            .create();
+
+        app.get(DEFAULT_JSON_ROUTE)
+            .await
+            .assert_ok()
+            .assert_json(json!({
+                "components": {
+                    "schemas": {
+                        "DemoItem": { "type": "object" }
+                    },
+                    "securitySchemes": {
+                        "bearer_auth": {
+                            "type": "http",
+                            "scheme": "bearer"
+                        },
+                        "jwt_auth": {
+                            "type": "http",
+                            "scheme": "bearer",
+                            "bearerFormat": "JWT"
+                        },
+                        "api_key_header": {
+                            "type": "apiKey",
+                            "in": "header",
+                            "name": "X-API-Key"
+                        },
+                        "api_key_query": {
+                            "type": "apiKey",
+                            "in": "query",
+                            "name": "api_key"
+                        },
+                        "api_key_cookie": {
+                            "type": "apiKey",
+                            "in": "cookie",
+                            "name": "session_token"
+                        },
+                        "basic_auth": {
+                            "type": "http",
+                            "scheme": "basic"
+                        }
+                    }
+                }
+            }));
+    }
+
+    #[laravel::test]
+    async fn lrs_doc_security_schemes_work_without_schemas_and_with_equals_syntax() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(SwaggerServiceProvider::from_openapi::<
+                    SecurityWithoutSchemasDoc,
+                >());
+            })
+            .create();
+
+        app.get(DEFAULT_JSON_ROUTE)
+            .await
+            .assert_ok()
+            .assert_json(json!({
+                "components": {
+                    "securitySchemes": {
+                        "token_auth": {
+                            "type": "http",
+                            "scheme": "bearer",
+                            "bearerFormat": "JWT"
+                        },
+                        "service_key": {
+                            "type": "apiKey",
+                            "in": "header",
+                            "name": "X-Service-Key"
+                        }
+                    }
+                }
+            }));
+    }
+}
+
+mod route_middleware {
+    use laravel::http::{Middleware, Next, Request, Response};
+    use laravel::testing::prelude::*;
+    use laravel_rust_swagger::prelude::*;
+
+    use super::ApiDoc;
+
+    struct RequireDocsToken;
+
+    impl Middleware for RequireDocsToken {
+        async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+            laravel::abort_unless(request.header("x-docs-token") == Some("secret"), 403)?;
+
+            Ok(next.run(request).await)
+        }
+    }
+
+    #[laravel::test]
+    async fn provider_middleware_protects_ui_json_and_asset_routes() {
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_providers(|providers| {
+                providers.add(
+                    SwaggerServiceProvider::from_openapi::<ApiDoc>().middleware(RequireDocsToken),
+                );
+            })
+            .create();
+
+        app.get(DEFAULT_ROUTE).await.assert_forbidden();
+        app.get(DEFAULT_JSON_ROUTE).await.assert_forbidden();
+        app.get("/api/documentation/assets/swagger-ui.css")
+            .await
+            .assert_forbidden();
+
+        app.get(DEFAULT_ROUTE)
+            .header("x-docs-token", "secret")
+            .await
+            .assert_ok();
+        app.get(DEFAULT_JSON_ROUTE)
+            .header("x-docs-token", "secret")
+            .await
+            .assert_ok();
+        app.get("/api/documentation/assets/swagger-ui.css")
+            .header("x-docs-token", "secret")
+            .await
+            .assert_ok();
+    }
+
+    #[laravel::test]
+    async fn router_swagger_with_middleware_protects_all_docs_routes() {
+        let config = SwaggerConfig::default()
+            .with_enabled(true)
+            .with_route("/docs")
+            .with_json_route("/docs/openapi.json");
+
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_routing(move |routing, _| {
+                routing.routes(move |route| {
+                    route.swagger_with_middleware(ApiDoc::openapi(), &config, RequireDocsToken);
+                });
+            })
+            .create();
+
+        app.get("/docs").await.assert_forbidden();
+        app.get("/docs/openapi.json").await.assert_forbidden();
+        app.get("/docs/assets/swagger-ui.css")
+            .await
+            .assert_forbidden();
+
+        app.get("/docs")
+            .header("x-docs-token", "secret")
+            .await
+            .assert_ok();
+        app.get("/docs/openapi.json")
+            .header("x-docs-token", "secret")
+            .await
+            .assert_ok();
+        app.get("/docs/assets/swagger-ui.css")
+            .header("x-docs-token", "secret")
+            .await
+            .assert_ok();
+    }
+
+    #[laravel::test]
+    async fn router_middleware_group_continues_to_work() {
+        let config = SwaggerConfig::default().with_enabled(true);
+
+        let app = Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_routing(move |routing, _| {
+                routing.routes(move |route| {
+                    route.middleware(RequireDocsToken).group(|route| {
+                        route.swagger(ApiDoc::openapi(), &config);
+                    });
+                });
+            })
+            .create();
+
+        app.get(DEFAULT_ROUTE).await.assert_forbidden();
+        app.get(DEFAULT_ROUTE)
+            .header("x-docs-token", "secret")
+            .await
+            .assert_ok();
+    }
 }

@@ -54,14 +54,21 @@ tests = [
 [[ability]]
 id = "security-schemes"
 upstream = "Defining Bearer, API Key, and OAuth2 security schemes in the OpenAPI specification"
-status = "diverged"
-reason = "Security schemes are not configured via a PHP-style config array or lrs_doc!; Bearer, API Key, and OAuth2 schemes are defined in Rust using the re-exported #[derive(OpenApi)] and utoipa::Modify / OpenApi builder APIs."
+status = "covered"
+tests = [
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_security_schemes_appear_in_openapi_components",
+    "tests/swagger.rs::lrs_doc_macro_smoke::lrs_doc_security_schemes_work_without_schemas_and_with_equals_syntax",
+]
 
 [[ability]]
 id = "route-middleware"
-upstream = "Attaching middleware to documentation routes via config('l5-swagger.defaults.routes.middleware')"
-status = "diverged"
-reason = "Middleware is attached directly at the laravel-rust Router level (e.g., route.middleware(...).group(|route| { route.swagger(...); })) via register_routes / SwaggerRouterExt rather than via a config file."
+upstream = "Attaching middleware to documentation routes"
+status = "covered"
+tests = [
+    "tests/swagger.rs::route_middleware::provider_middleware_protects_ui_json_and_asset_routes",
+    "tests/swagger.rs::route_middleware::router_swagger_with_middleware_protects_all_docs_routes",
+    "tests/swagger.rs::route_middleware::router_middleware_group_continues_to_work",
+]
 
 [[ability]]
 id = "compile-time-generation"

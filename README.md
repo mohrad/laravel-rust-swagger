@@ -10,6 +10,13 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 
 - **`laravel-rust` `0.7`**
 
+## Supported Versions
+
+| `laravel-rust-swagger` | `laravel-rust` | MSRV |
+| --- | --- | --- |
+| `0.3.x` | `0.7` | `1.99` |
+| `0.2.x` | `0.7` | `1.99` |
+
 ## Features
 
 - **Single-dependency setup** — add only `laravel-rust-swagger` to `Cargo.toml` for `prelude::*`, `#[LRS::path(...)]`, `#[derive(ToSchema)]`, and `lrs_doc!`.
@@ -25,7 +32,7 @@ Lightweight, L5-Swagger-inspired, code-first OpenAPI and Swagger UI integration 
 cargo add laravel-rust-swagger
 ```
 
-Or add `laravel-rust-swagger = "0.2"` under `[dependencies]` in your `Cargo.toml`.
+Or add `laravel-rust-swagger = "0.3"` under `[dependencies]` in your `Cargo.toml`.
 
 ## Quickstart
 
@@ -102,9 +109,24 @@ Application::configure()
     });
 ```
 
-### Mounting on a `Router` with middleware
+### Protecting routes with middleware
 
-To protect Swagger routes with middleware (or mount them inside a specific route group), use `route.swagger(...)`:
+Attach middleware directly on `SwaggerServiceProvider`:
+
+```rust
+use laravel::Application;
+use laravel::auth::Authenticate;
+use laravel_rust_swagger::prelude::*;
+
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(
+            SwaggerServiceProvider::from_openapi::<ApiDoc>().middleware(Authenticate),
+        );
+    });
+```
+
+Or mount on a `Router` with `route.swagger_with_middleware(...)` (or inside a `route.middleware(...).group(...)`):
 
 ```rust
 use laravel::auth::Authenticate;
@@ -113,16 +135,13 @@ use laravel_rust_swagger::prelude::*;
 
 pub fn routes(route: &mut Router) {
     let swagger = SwaggerConfig::from_env();
-
-    route.middleware(Authenticate).group(|route| {
-        route.swagger(ApiDoc::openapi(), &swagger);
-    });
+    route.swagger_with_middleware(ApiDoc::openapi(), &swagger, Authenticate);
 }
 ```
 
-### Adding `info`, `servers`, and `tags` in `lrs_doc!`
+### Adding `info`, `servers`, `tags`, and `security` in `lrs_doc!`
 
-`lrs_doc!` accepts optional `info`, `servers`, and `tags` sections (in any order) alongside `paths` and optional `schemas`:
+`lrs_doc!` accepts optional `info`, `servers`, `tags`, and `security` sections (in any order) alongside `paths` and optional `schemas`:
 
 ```rust
 use laravel_rust_swagger::prelude::*;
@@ -139,10 +158,14 @@ lrs_doc! {
     tags: [
         ("Pets", "Pet management endpoints"),
     ],
+    security = [
+        bearer("bearer_auth", "JWT"),
+        api_key("api_key", header: "X-API-Key"),
+    ],
 }
 ```
 
-For any unmapped OpenAPI attribute (such as `security` or `modifiers`), `#[derive(OpenApi)]` remains available directly underneath.
+Supported security helpers: `bearer("name")`, `bearer("name", "JWT")`, `api_key("name", header: "...")` (or `query:` / `cookie:`), and `basic("name")` (both `security = [...]` and `security: [...]` are accepted). For any unmapped OpenAPI attribute, `#[derive(OpenApi)]` remains available directly underneath.
 
 ## License
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-29
+
+### Added
+
+- First-class `security` section in `lrs_doc!` (`security = [...]` / `security: [...]`) supporting `bearer("name")` (with optional format such as `"JWT"`), `api_key("name", header: "..." | query: "..." | cookie: "...")`, and `basic("name")`, automatically emitted under `components.securitySchemes`.
+- First-class route middleware support via `SwaggerServiceProvider::middleware(...)` and `SwaggerRouterExt::swagger_with_middleware(...)`, while keeping `route.middleware(...).group(|route| { route.swagger(...); })` unchanged.
+- Added `## Supported Versions` table and `security` / middleware examples in `README.md`, and updated `parity.toml` with covered status and tests for `security-schemes` and `route-middleware`.
+
 ## [0.2.1] - 2026-12-29
 
 ### Fixed
